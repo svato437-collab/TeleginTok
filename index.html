@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>TeleginTok</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; font-family: -apple-system, 'Segoe UI', Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; overflow: hidden; background: #000; color: #fff; }
+
+  /* ============ ОБЩЕЕ ============ */
+  .hidden { display: none !important; }
+  button { cursor: pointer; border: none; background: none; color: inherit; font-family: inherit; }
+  input, textarea { font-family: inherit; }
+
+  /* ============ ЭКРАН АВТОРИЗАЦИИ ============ */
+  #authScreen {
+    position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, #000 0%, #1a1a2e 100%);
+    padding: 20px; z-index: 1000; overflow-y: auto;
+  }
+  .auth-box {
+    width: 100%; max-width: 380px; background: #1a1a1a; border-radius: 20px;
+    padding: 32px 24px; box-shadow: 0 10px 40px rgba(254, 44, 85, .3);
+  }
+  .auth-logo {
+    text-align: center; font-size: 32px; font-weight: 900; margin-bottom: 6px;
+    background: linear-gradient(90deg, #25F4EE, #FE2C55); -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent; background-clip: text;
+    letter-spacing: -1px;
+  }
+  .auth-sub { text-align: center; color: #888; font-size: 13px; margin-bottom: 24px; }
+  .auth-box h2 { text-align: center; font-size: 20px; margin-bottom: 20px; }
+  .auth-box input {
+    width: 100%; padding: 14px; margin-bottom: 10px;
+    background: #2a2a2a; border: 1px solid #333; border-radius: 10px;
+    color: #fff; font-size: 15px; transition: .2s;
+  }
+  .auth-box input:focus { outline: none; border-color: #FE2C55; background: #222; }
+  .auth-box .btn-main {
+    width: 100%; padding: 14px; margin-top: 6px;
+    background: linear-gradient(90deg, #FE2C55, #ff5e78);
+    border-radius: 10px; font-size: 15px; font-weight: 700; color: #fff;
+    transition: .2s;
+  }
+  .auth-box .btn-main:hover { opacity: .9; }
+  .auth-box .btn-main:active { transform: scale(.98); }
+  .auth-error {
+    color: #FE2C55; font-size: 13px; text-align: center;
+    margin-bottom: 10px; min-height: 18px;
+  }
+  .switch-link {
+    text-align: center; margin-top: 16px; font-size: 14px; color: #25F4EE;
+    cursor: pointer;
+  }
+  .switch-link:hover { text-decoration: underline; }
+
+  /* ============ ОСНОВНОЙ ЭКРАН ============ */
+  #appScreen { position: fixed; inset: 0; display: flex; flex-direction: column; }
+
+  /* --- Верхняя панель --- */
+  .topbar {
+    position: absolute; top: 0; left: 0; right: 0; z-index: 50;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 16px; background: linear-gradient(to bottom, rgba(0,0,0,.7), transparent);
+    pointer-events: none;
+  }
+  .topbar > * { pointer-events: auto; }
+  .topbar .logo {
+    font-size: 20px; font-weight: 900;
+    background: linear-gradient(90deg, #25F4EE, #FE2C55);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .topbar .tabs { display: flex; gap: 20px; }
+  .topbar .tab { font-size: 15px; font-weight: 600; color: rgba(255,255,255,.6); position: relative; padding: 4px 0; }
+  .topbar .tab.active { color: #fff; }
+  .topbar .tab.active::after {
+    content: ''; position: absolute; bottom: -4px; left: 50%; transform: translateX(-50%);
+    width: 20px; height: 2px; background: #fff; border-radius: 2px;
+  }
+  .topbar .icons { display: flex; gap: 16px; align-items: center; }
+  .topbar .icon-btn { font-size: 22px; }
+
+  /* --- Вертикальная лента --- */
+  .feed {
+    flex: 1; overflow-y: scroll; scroll-snap-type: y mandatory;
+    height: 100vh;
+  }
+  .feed::-webkit-scrollbar { display: none; }
+  .feed { scrollbar-width: none; }
+
+  .video-slide {
+    height: 100vh; width: 100%; scroll-snap-align: start;
+    position: relative; display: flex; align-items: center; justify-content: center;
+    background: #000; overflow: hidden;
+  }
+  .video-slide video {
+    width: 100%; height: 100%; object-fit: cover;
+  }
+  .video-slide .placeholder {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(circle at center, #333 0%, #000 100%);
+    color: #666; font-size: 60px;
+  }
+  .video-slide .play-btn {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    width: 70px; height: 70px; border-radius: 50%;
+    background: rgba(0,0,0,.5); display: flex; align-items: center; justify-content: center;
+    font-size: 30px; opacity: 0; transition: .2s;
+  }
+  .video-slide.paused .play-btn { opacity: 1; }
+
+  /* --- Инфо о видео (слева внизу) --- */
+  .video-info {
+    position: absolute; left: 16px; right: 80px; bottom: 70px; z-index: 10;
+    text-shadow: 0 1px 4px rgba(0,0,0,.8);
+  }
+  .video-info .author {
+    font-size: 16px; font-weight: 700; margin-bottom: 8px; display: flex; align-items: center; gap: 8px;
+  }
+  .video-info .author .avatar-sm {
+    width: 32px; height: 32px; border-radius: 50%;
+    background: linear-gradient(135deg, #FE2C55, #25F4EE);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; font-weight: bold;
+  }
+  .video-info .desc {
+    font-size: 14px; line-height: 1.4; margin-bottom: 8px;
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .video-info .desc.expanded { -webkit-line-clamp: unset; }
+  .video-info .desc .more { color: #fff; font-weight: 700; opacity: .8; }
+  .video-info .music {
+    font-size: 13px; display: flex; align-items: center; gap: 6px; opacity: .9;
+  }
+  .music-icon { animation: spin 3s linear infinite; display: inline-block; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* --- Кнопки справа --- */
+  .side-actions {
+    position: absolute; right: 10px; bottom: 70px; z-index: 10;
+    display: flex; flex-direction: column; gap: 18px; align-items: center;
+  }
+  .action {
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    font-size: 12px; font-weight: 600; text-shadow: 0 1px 3px rgba(0,0,0,.6);
+  }
+  .action .circle {
+    width: 48px; height: 48px; border-radius: 50%;
+    background: rgba(255,255,255,.12); backdrop-filter: blur(4px);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 24px; transition: .15s;
+  }
+  .action:active .circle { transform: scale(.9); }
+  .action .circle.liked { background: rgba(254,44,85,.25); animation: pop .3s; }
+  @keyframes pop { 50% { transform: scale(1.25); } }
+
+  .avatar-main {
+    width: 48px; height: 48px; border-radius: 50%; position: relative;
+    background: linear-gradient(135deg, #FE2C55, #25F4EE);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px; font-weight: bold;
+  }
+  .follow-plus {
+    position: absolute; bottom: -6px; left: 50%; transform: translateX(-50%);
+    width: 22px; height: 22px; border-radius: 50%; background: #FE2C55;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; font-weight: bold; color: #fff;
+    border: 2px solid #000;
+  }
+  .follow-plus.following { background: #25F4EE; }
+
+  /* --- Прогресс-бар видео --- */
+  .progress-bar {
+    position: absolute; bottom: 0; left: 0; right: 0; height: 3px;
+    background: rgba(255,255,255,.15); z-index: 20; cursor: pointer;
+  }
+  .progress-fill { height: 100%; background: #fff; width: 0; transition: width .1s linear; }
+
+  /* --- Нижняя навигация --- */
+  .bottom-nav {
+    position: absolute; bottom: 0; left: 0; right: 0; z-index: 50;
+    display: flex; justify-content: space-around; align-items: center;
+    padding: 10px 0 14px; background: linear-gradient(to top, rgba(0,0,0,.9), transparent);
+  }
+  .nav-item {
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    font-size: 11px; color: rgba(255,255,255,.6); font-weight: 600; flex: 1;
+    position: relative;
+  }
+  .nav-item.active { color: #fff; }
+  .nav-item .ico { font-size: 22px; }
+  .nav-item.plus .ico {
+    width: 44px; height: 30px; border-radius: 8px;
+    background: linear-gradient(90deg, #25F4EE, #FE2C55);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px; color: #fff; font-weight: 900;
+    border-left: 3px solid #25F4EE; border-right: 3px solid #FE2C55;
+  }
+
+  /* ============ МОДАЛКИ ============ */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,.85); z-index: 500;
+    display: flex; align-items: flex-end; justify-content: center;
+    animation: fadeIn .2s;
+  }
+  @keyframes fadeIn { from { opacity: 0; } }
+  .modal-overlay.center { align-items: center; padding: 16px; }
+  .modal {
+    width: 100%; max-width: 500px; background: #1a1a1a; border-radius: 20px 20px 0 0;
+    max-height: 85vh; display: flex; flex-direction: column;
+    animation: slideUp .3s;
+  }
+  .modal-overlay.center .modal { border-radius: 20px; }
+  @keyframes slideUp { from { transform: translateY(100%); } }
+  .modal-header {
+    padding: 16px; border-bottom: 1px solid #2a2a2a;
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 15px; font-weight: 700;
+  }
+  .modal-header .close { font-size: 24px; color: #888; padding: 0 6px; }
+  .modal-body { padding: 16px; overflow-y: auto; flex: 1; }
+  .modal-body input, .modal-body textarea, .modal-body select {
+    width: 100%; padding: 12px; background: #2a2a2a;
+    border: 1px solid #333; border-radius: 10px; color: #fff;
+    font-size: 14px; margin-bottom: 12px; resize: vertical;
+  }
+  .modal-body input:focus, .modal-body textarea:focus { outline: none; border-color: #FE2C55; }
+  .modal-body .btn {
+    width: 100%; padding: 13px; border-radius: 10px; font-size: 15px; font-weight: 700;
+    background: linear-gradient(90deg, #FE2C55, #ff5e78); color: #fff;
+  }
+  .modal-body .btn:active { transform: scale(.98); }
+  .modal-body .btn.ghost { background: #2a2a2a; color: #fff; margin-top: 8px; }
+  .modal-body .hint { font-size: 12px; color: #888; margin-bottom: 12px; line-height: 1.4; }
+
+  /* --- Комментарии --- */
+  .comment {
+    display: flex; gap: 10px; padding: 12px 0; border-bottom: 1px solid #252525;
+    animation: fadeIn .2s;
+  }
+  .comment .avatar-sm {
+    width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0;
+    background: linear-gradient(135deg, #25F4EE, #FE2C55);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 15px; font-weight: bold;
+  }
+  .comment .body { flex: 1; min-width: 0; }
+  .comment .uname { font-size: 13px; font-weight: 700; color: #aaa; margin-bottom: 3px; }
+  .comment .ctext { font-size: 14px; line-height: 1.4; word-wrap: break-word; }
+  .comment .cmeta { font-size: 11px; color: #666; margin-top: 4px; display: flex; gap: 12px; }
+  .comment .del-btn { color: #FE2C55; cursor: pointer; }
+  .comment-input-row {
+    display: flex; gap: 8px; padding: 12px 0 0; position: sticky; bottom: 0;
+    background: #1a1a1a;
+  }
+  .comment-input-row input {
+    flex: 1; margin: 0; padding: 11px 14px; border-radius: 24px; font-size: 14px;
+  }
+  .comment-input-row button {
+    padding: 0 18px; border-radius: 24px; background: #FE2C55;
+    font-weight: 700; font-size: 14px; flex-shrink: 0;
+  }
+  .no-comments { text-align: center; color: #666; padding: 40px 20px; font-size: 14px; }
+
+  /* --- Профиль --- */
+  .profile-modal .modal-body { padding: 0; }
+  .profile-header {
+    padding: 24px 16px; text-align: center;
+    background: linear-gradient(180deg, #2a2a2a, #1a1a1a);
+  }
+  .profile-header .avatar-lg {
+    width: 90px; height: 90px; border-radius: 50%; margin: 0 auto 12px;
+    background: linear-gradient(135deg, #FE2C55, #25F4EE);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 38px; font-weight: bold; border: 3px solid #1a1a1a;
+  }
+  .profile-header .pname { font-size: 20px; font-weight: 800; margin-bottom: 4px; }
+  .profile-header .pjoin { font-size: 12px; color: #888; margin-bottom: 16px; }
+  .profile-stats { display: flex; justify-content: center; gap: 30px; margin-bottom: 16px; }
+  .profile-stats .stat { text-align: center; }
+  .profile-stats .stat .num { font-size: 18px; font-weight: 800; }
+  .profile-stats .stat .lbl { font-size: 11px; color: #888; margin-top: 2px; }
+  .profile-header .btn-edit {
+    padding: 8px 24px; border-radius: 8px; background: #2a2a2a;
+    font-size: 13px; font-weight: 600; border: 1px solid #444;
+  }
+  .profile-tabs {
+    display: flex; border-bottom: 1px solid #2a2a2a;
+  }
+  .profile-tabs .ptab {
+    flex: 1; text-align: center; padding: 12px; font-size: 13px; font-weight: 600;
+    color: #888; border-bottom: 2px solid transparent;
+  }
+  .profile-tabs .ptab.active { color: #fff; border-color: #fff; }
+  .profile-posts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 2px; }
+  .profile-post-thumb {
+    aspect-ratio: 9/16; background: #2a2a2a; border-radius: 4px;
+    display: flex; align-items: center; justify-content: center;
+    color: #555; font-size: 24px; position: relative; overflow: hidden;
+    cursor: pointer;
+  }
+  .profile-post-thumb .views {
+    position: absolute; bottom: 4px; left: 4px; font-size: 11px;
+    color: #fff; text-shadow: 0 1px 2px #000;
+  }
+  .profile-empty { text-align: center; color: #666; padding: 40px 20px; font-size: 14px; }
+
+  /* --- Тост --- */
+  .toast {
+    position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%);
+    background: rgba(255,255,255,.95); color: #000; padding: 10px 20px;
+    border-radius: 24px; font-size: 14px; font-weight: 600; z-index: 9999;
+    animation: toastIn .3s, toastOut .3s 2s forwards; pointer-events: none;
+    box-shadow: 0 4px 20px rgba(0,0,0,.5); white-space: nowrap;
+  }
+  @keyframes toastIn { from { opacity: 0; transform: translate(-50%, 20px); } }
+  @keyframes toastOut { to { opacity: 0; transform: translate(-50%, 20px); } }
+
+  /* --- Пустая лента --- */
+  .empty-feed {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center; padding: 40px;
+  }
+  .empty-feed .ico { font-size: 60px; margin-bottom: 16px; }
+  .empty-feed h3 { font-size: 18px; margin-bottom: 8px; }
+  .empty-feed p { font-size: 14px; color: #888; margin-bottom: 20px; line-height: 1.5; }
+  .empty-feed .btn-main {
+    padding: 12px 32px; border-radius: 10px;
+    background: linear-gradient(90deg, #FE2C55, #ff5e78); font-weight: 700;
+  }
+
+  /* --- Скрытое поле видео --- */
+  .video-preview {
+    width: 100%; max-height: 200px; border-radius: 10px; margin-bottom: 12px;
+    background: #000; object-fit: contain;
+  }
+
+  @media (min-width: 640px) {
+    .feed { max-width: 480px; margin: 0 auto; background: #000; }
+    .topbar { max-width: 480px; left: 50%; transform: translateX(-50%); }
+    .bottom-nav { max-width: 480px; left: 50%; transform: translateX(-50%); }
+  }
+</style>
+</head>
+<body>
+
+<!-- ============ АВТОРИЗАЦИЯ ============ -->
+<div id="authScreen">
+  <div class="auth-box">
+    <div class="auth-logo">TeleginTok</div>
+    <div class="auth-sub">Снимай. Смотри. Вдохновляй.</div>
+    <h2 id="authTitle">Вход</h2>
+    <div class="auth-error" id="authError"></div>
+    <input type="text" id="usernameInput" placeholder="Имя пользователя" maxlength="20" autocomplete="username">
+    <input type="password" id="passwordInput" placeholder="Пароль" maxlength="40" autocomplete="current-password">
+    <input type="password" id="passwordConfirm" placeholder="Повторите пароль" class="hidden" maxlength="40">
+    <button class="btn-main" id="authSubmit">Войти</button>
+    <div class="switch-link" id="switchAuth">Нет аккаунта? Зарегистрироваться</div>
+  </div>
+</div>
+
+<!-- ============ ОСНОВНОЙ ЭКРАН ============ -->
+<div id="appScreen" class="hidden">
+
+  <!-- Верхняя панель -->
+  <div class="topbar">
+    <div class="logo">TeleginTok</div>
+    <div class="tabs">
+      <div class="tab active" data-tab="foryou">Для вас</div>
+      <div class="tab" data-tab="following">Подписки</div>
+    </div>
+    <div class="icons">
+      <button class="icon-btn" id="searchBtn">🔍</button>
+    </div>
+  </div>
+
+  <!-- Лента -->
+  <div class="feed" id="feed"></div>
+
+  <!-- Нижняя навигация -->
+  <div class="bottom-nav">
+    <div class="nav-item active" data-nav="home">
+      <div class="ico">🏠</div>
+      <div>Главная</div>
+    </div>
+    <div class="nav-item" data-nav="search">
+      <div class="ico">🔍</div>
+      <div>Поиск</div>
+    </div>
+    <div class="nav-item plus" data-nav="create">
+      <div class="ico">＋</div>
+      <div>Создать</div>
+    </div>
+    <div class="nav-item" data-nav="profile">
+      <div class="ico">👤</div>
+      <div>Профиль</div>
+    </div>
+    <div class="nav-item" data-nav="logout">
+      <div class="ico">🚪</div>
+      <div>Выйти</div>
+    </div>
+  </div>
+</div>
+
+<!-- Контейнер для модалок -->
+<div id="modalRoot"></div>
+
+<script>
+// =================================================================
+//  TeleginTok — версия 3 (полная)
+//  Работает на localStorage. Видео — по ссылке (URL).
+// =================================================================
+
+console.log('🎵 TeleginTok loading...');
+
+// ---------- Ключи хранилища ----------
+const DB = {
+  users: 'telegintok_users',
+  posts: 'telegintok_posts',
+  comments: 'telegintok_comments',
+  likes: 'telegintok_likes',       // { postId: [username, ...] }
+  follows: 'telegintok_follows',   // { follower: [author, ...] }
+  session: 'telegintok_session',
+  seeded: 'telegintok_seeded'
+};
+
+// ---------- Хранилище ----------
+const store = {
+  get(key, fb) {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fb;
+    } catch(e) { console.error('store.get', key, e); return fb; }
+  },
+  set(key, val) {
+    try { localStorage.setItem(key, JSON.stringify(val)); }
+    catch(e) { console.error('store.set', key, e); toast('Хранилище переполнено'); }
+  }
+};
+
+const db = {
+  users:    () => store.get(DB.users, []),
+  setUsers: v => store.set(DB.users, v),
+  posts:    () => store.get(DB.posts, []),
+  setPosts: v => store.set(DB.posts, v),
+  comments: () => store.get(DB.comments, {}),
+  setComments: v => store.set(DB.comments, v),
+  likes:    () => store.get(DB.likes, {}),
+  setLikes: v => store.set(DB.likes, v),
+  follows:  () => store.get(DB.follows, {}),
+  setFollows: v => store.set(DB.follows, v),
+  session:  () => store.get(DB.session, null),
+  setSession: v => v ? store.set(DB.session, v) : localStorage.removeItem(DB.session)
+};
+
+// ---------- Утилиты ----------
+const $ = id => document.getElementById(id);
+const $$ = sel => document.querySelectorAll(sel);
+
+function simpleHash(str) {
+  let h = 5381;
+  for (let i = 0; i < str.length; i++) h = ((h << 5) + h) + str.charCodeAt(i);
+  return 'h' + (h >>> 0).toString(36);
+}
+
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, c => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  }[c]));
+}
+
+function timeAgo(ts) {
+  const d = Math.floor((Date.now() - ts) / 1000);
+  if (d < 60) return 'только что';
+  if (d < 3600) return Math.floor(d/60) + ' мин';
+  if (d < 86400) return Math.floor(d/3600) + ' ч';
+  if (d < 604800) return Math.floor(d/86400) + ' дн';
+  if (d < 2592000) return Math.floor(d/604800) + ' нед';
+  return new Date(ts).toLocaleDateString('ru-RU');
+}
+
+function formatNum(n) {
+  if (n < 1000) return String(n);
+  if (n < 1000000) return (n/1000).toFixed(1).replace('.0','') + 'K';
+  return (n/1000000).toFixed(1).replace('.0','') + 'M';
+}
+
+function toast(msg) {
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.textContent = msg;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 2300);
+}
+
+// ---------- Инициализация сессии/данных ----------
+let currentUser = null;
+
+// ---------- DOM ----------
+const authScreen = $('authScreen');
+const appScreen  = $('appScreen');
+const feedEl     = $('feed');
+const modalRoot  = $('modalRoot');
+
+// =================================================================
+//  АВТОРИЗАЦИЯ
+// =================================================================
+let isLoginMode = true;
+
+function bindAuth() {
+  $('switchAuth').addEventListener('click', () => {
+    isLoginMode = !isLoginMode;
+    $('authTitle').textContent = isLoginMode ? 'Вход' : 'Регистрация';
+    $('authSubmit').textContent = isLoginMode ? 'Войти' : 'Зарегистрироваться';
+    $('switchAuth').textContent = isLoginMode
+      ? 'Нет аккаунта? Зарегистрироваться'
+      : 'Уже есть аккаунт? Войти';
+    $('passwordConfirm').classList.toggle('hidden', isLoginMode);
+    $('authError').textContent = '';
+  });
+
+  $('authSubmit').addEventListener('click', handleAuth);
+  ['usernameInput','passwordInput','passwordConfirm'].forEach(id => {
+    $(id).addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); handleAuth(); }
+    });
+  });
+}
+
+function authError(msg) {
+  $('authError').textContent = msg;
+}
+
+function handleAuth() {
+  const username = $('usernameInput').value.trim();
+  const password = $('passwordInput').value;
+
+  if (username.length < 2) return authError('Имя слишком короткое');
+  if (password.length < 4) return authError('Пароль слишком короткий');
+
+  const users = db.users();
+
+  if (isLoginMode) {
+    const user = users.find(u => u.username.toLowerCase() === username.toLowerCase());
+    if (!user) return authError('Пользователь не найден');
+    if (user.password !== simpleHash(password)) return authError('Неверный пароль');
+    login(user.username);
+  } else {
+    if (password !== $('passwordConfirm').value) return authError('Пароли не совпадают');
+    if (users.some(u => u.username.toLowerCase() === username.toLowerCase()))
+      return authError('Имя уже занято');
+
+    const newUser = {
+      username,
+      password: simpleHash(password),
+      avatar: username[0].toUpperCase(),
+      bio: '',
+      createdAt: Date.now(),
+      followers: 0
+    };
+    users.push(newUser);
+    db.setUsers(users);
+    login(newUser.username);
+  }
+}
+
+function login(username) {
+  currentUser = username;
+  db.setSession({ username });
+  $('authScreen').classList.add('hidden');
+  $('appScreen').classList.remove('hidden');
+  $('usernameInput').value = '';
+  $('passwordInput').value = '';
+  $('passwordConfirm').value = '';
+  $('authError').textContent = '';
+  currentTab = 'foryou';
+  renderFeed();
+}
+
+function logout() {
+  if (!confirm('Выйти из аккаунта?')) return;
+  db.setSession(null);
+  currentUser = null;
+  $('appScreen').classList.add('hidden');
+  $('authScreen').classList.remove('hidden');
+  $('authTitle').textContent = 'Вход';
+  $('authSubmit').textContent = 'Войти';
+  isLoginMode = true;
+  $('passwordConfirm').classList.add('hidden');
+  $('feed').innerHTML = '';
+}
+
+// =================================================================
+//  SEED — демо-видео (только первый раз)
+// =================================================================
+function seedDemo() {
+  if (store.get(DB.seeded, false)) return;
+
+  const demoVideos = [
+    { url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4', desc: '🐰 Big Buck Bunny — классика!' },
+    { url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4', desc: '🐘 Elephants Dream' },
+    { url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4', desc: '🔥 For Bigger Blazes' }
+  ];
+
+  const posts = db.posts();
+  const now = Date.now();
+  const demoUser = { username: 'TeleginTok', password: simpleHash('demo'), avatar: 'T', bio: 'Официальный аккаунт', createdAt: now, followers: 0 };
+  const users = db.users();
+  if (!users.find(u => u.username === 'TeleginTok')) {
+    users.push(demoUser);
+    db.setUsers(users);
+  }
+
+  demoVideos.forEach((v, i) => {
+    posts.push({
+      id: 'demo_' + i + '_' + now,
+      author: 'TeleginTok',
+      content: v.desc,
+      videoUrl: v.url,
+      music: 'Original Sound — TeleginTok',
+      createdAt: now - i * 3600000,
+      views: Math.floor(Math.random() * 50000) + 1000
+    });
+  });
+  db.setPosts(posts);
+  store.set(DB.seeded, true);
+  console.log('✅ Демо-данные добавлены');
+}
+
+// =================================================================
+//  ЛЕНТА
+// =================================================================
+let currentTab = 'foryou';
+let feedObserver = null;
+
+function getFollowing() {
+  const f = db.follows();
+  return f[currentUser] || [];
+}
+
+function getLikesMap() {
+  return db.likes();
+}
+
+function getCommentsMap() {
+  return db.comments();
+}
+
+function getVisiblePosts() {
+  let posts = db.posts().slice().sort((a,b) => b.createdAt - a.createdAt);
+  if (currentTab === 'following') {
+    const following = getFollowing();
+    posts = posts.filter(p => following.includes(p.author) || p.author === currentUser);
+  }
+  return posts;
+}
+
+function renderFeed() {
+  const posts = getVisiblePosts();
+  const likes = getLikesMap();
+  const comments = getCommentsMap();
+  const following = getFollowing();
+
+  if (posts.length === 0) {
+    feedEl.innerHTML = `
+      <div class="empty
